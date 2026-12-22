@@ -1,3 +1,96 @@
+# name: Terraform Local Check (No AWS Creds)
+
+# on:
+#   pull_request:
+#     branches:
+#       - vpc-branch
+#       - main
+#     paths:
+#       - 'terarform-vpc-aws/**'
+#       - '.github/workflows/terraform-plan.yml'
+#   push:
+#     branches:
+#       - vpc-branch
+#       - main
+#     paths:
+#       - 'terarform-vpc-aws/**'
+
+# permissions:
+#   contents: read
+#   pull-requests: write
+
+# env:
+#   TF_WORKING_DIR: terarform-vpc-aws/environment/prod
+
+# jobs:
+#   terraform-local-check:
+#     name: Format, Validate & Mock Plan
+#     runs-on: ubuntu-latest
+
+#     defaults:
+#       run:
+#         working-directory: ${{ env.TF_WORKING_DIR }}
+
+#     steps:
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
+
+#       - name: Setup Terraform
+#         uses: hashicorp/setup-terraform@v3
+#         with:
+#           terraform_version: 1.9.x
+
+#       - name: Terraform Format Check
+#         id: fmt
+#         run: terraform fmt -check -recursive
+#         continue-on-error: true
+
+#       - name: Terraform Init (Local / No Backend)
+#         id: init
+#         run: terraform init -backend=false
+
+#       - name: Terraform Validate
+#         id: validate
+#         run: terraform validate -no-color
+
+#       - name: Terraform Local Dry-Run Plan
+#         id: plan
+#         env:
+#           AWS_ACCESS_KEY_ID: "mock_access_key"
+#           AWS_SECRET_ACCESS_KEY: "mock_secret_key"
+#           AWS_EC2_METADATA_DISABLED: "true"
+#         run: terraform plan -refresh=false -lock=false -no-color
+#         continue-on-error: true
+
+#       - name: Post Result to Pull Request
+#         if: github.event_name == 'pull_request'
+#         uses: actions/github-script@v7
+#         env:
+#           PLAN: "${{ steps.plan.outputs.stdout }}"
+#         with:
+#           script: |
+#             const output = `#### Terraform Format and Style 🖌 \`${{ steps.fmt.outcome }}\`
+#             #### Terraform Initialization (No Backend) ⚙️ \`${{ steps.init.outcome }}\`
+#             #### Terraform Validation 🤖 \`${{ steps.validate.outcome }}\`
+#             #### Terraform Local Plan 📖 \`${{ steps.plan.outcome }}\`
+
+#             <details><summary>Show Output</summary>
+
+#             \`\`\`\n
+#             ${process.env.PLAN}
+#             \`\`\`
+
+#             </details>
+
+#             *Note: Running in local dry-run mode without AWS credentials.*`;
+
+#             github.rest.issues.createComment({
+#               issue_number: context.issue.number,
+#               owner: context.repo.owner,
+#               repo: context.repo.repo,
+#               body: output
+#             });
+
 name: Terraform Local Check (No AWS Creds)
 
 on:
@@ -8,12 +101,6 @@ on:
     paths:
       - 'terarform-vpc-aws/**'
       - '.github/workflows/terraform-plan.yml'
-  push:
-    branches:
-      - vpc-branch
-      - main
-    paths:
-      - 'terarform-vpc-aws/**'
 
 permissions:
   contents: read
@@ -45,7 +132,31 @@ jobs:
         run: terraform fmt -check -recursive
         continue-on-error: true
 
-      - name: Terraform Init (Local / No Backend)
+      - name: Disable S3 Backend & Mock AWS Provider (Local Dry-Run)
+        run: |
+          rm -f backend.tf
+          cat <<EOF > providers.tf
+          terraform {
+            required_version = ">= 1.5.0"
+            required_providers {
+              aws = {
+                source  = "hashicorp/aws"
+                version = "~> 5.0"
+              }
+            }
+          }
+
+          provider "aws" {
+            region                      = "us-east-1"
+            access_key                  = "mock_access_key"
+            secret_key                  = "mock_secret_key"
+            skip_credentials_validation = true
+            skip_metadata_api_check     = true
+            skip_requesting_account_id  = true
+          }
+          EOF
+
+      - name: Terraform Init (Local State)
         id: init
         run: terraform init -backend=false
 
@@ -70,7 +181,7 @@ jobs:
         with:
           script: |
             const output = `#### Terraform Format and Style 🖌 \`${{ steps.fmt.outcome }}\`
-            #### Terraform Initialization (No Backend) ⚙️ \`${{ steps.init.outcome }}\`
+            #### Terraform Initialization (Local State) ⚙️ \`${{ steps.init.outcome }}\`
             #### Terraform Validation 🤖 \`${{ steps.validate.outcome }}\`
             #### Terraform Local Plan 📖 \`${{ steps.plan.outcome }}\`
 
