@@ -93,6 +93,16 @@
 
 name: Terraform Local Check (No AWS Creds)
 
+# on:
+#   pull_request:
+#     branches:
+#       - vpc-branch
+#       - main
+#     paths:
+#       - 'terarform-vpc-aws/**'
+#       - '.github/workflows/terraform-plan.yml'
+
+
 on:
   pull_request:
     branches:
