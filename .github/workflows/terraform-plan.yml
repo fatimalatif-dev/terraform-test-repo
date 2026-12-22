@@ -107,6 +107,7 @@ on:
       - main
     paths:
       - 'terarform-vpc-aws/**'
+      - '.github/workflows/terraform-plan.yml'
 
 
 
