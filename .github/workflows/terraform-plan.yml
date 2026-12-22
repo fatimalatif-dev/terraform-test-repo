@@ -111,12 +111,6 @@ on:
     paths:
       - 'terarform-vpc-aws/**'
       - '.github/workflows/terraform-plan.yml'
-  push:
-    branches:
-      - vpc-branch
-      - main
-    paths:
-      - 'terarform-vpc-aws/**'
 
 permissions:
   contents: read
